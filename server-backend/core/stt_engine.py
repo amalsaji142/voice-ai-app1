@@ -1,16 +1,53 @@
-import whisper
-import os
+import sounddevice as sd
+import numpy as np
+import scipy.io.wavfile as wav
+from faster_whisper import WhisperModel
 
-# Load model once on startup to save time
-model = whisper.load_model("base") 
+# Load whisper model (lightweight CPU-friendly)
+model = WhisperModel("base", compute_type="int8")
 
-def speech_to_text(audio_path: str) -> str | None:
-    if not os.path.exists(audio_path):
-        return None
-    try:
-        # Processes the file directly
-        result = model.transcribe(audio_path, fp16=False)
-        return result["text"].strip()
-    except Exception as e:
-        print(f"STT Error: {e}")
-        return None
+SAMPLE_RATE = 16000
+DURATION = 5  # seconds recording
+
+
+def record_audio():
+
+    print("Listening...")
+
+    audio = sd.rec(
+        int(DURATION * SAMPLE_RATE),
+        samplerate=SAMPLE_RATE,
+        channels=1,
+        dtype="int16"
+    )
+
+    sd.wait()
+
+    file_path = "temp_audio.wav"
+
+    wav.write(file_path, SAMPLE_RATE, audio)
+
+    return file_path
+
+
+def speech_to_text(audio_path):
+
+    segments, _ = model.transcribe(audio_path)
+
+    text = ""
+
+    for segment in segments:
+        text += segment.text
+
+    return text.strip()
+
+
+def listen():
+
+    audio_path = record_audio()
+
+    text = speech_to_text(audio_path)
+
+    print("Recognized:", text)
+
+    return text
