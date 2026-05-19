@@ -1,8 +1,11 @@
 node_modules/
 .expo/
+mobile-app/ARIES_V2/node_modules/
+mobile-app/ARIES_V2/.expo/
 temp_audio/
 __pycache__/
 .env
+server-backend/.env
 *.m4a
 *.mp3
 # Python
