@@ -1,24 +1,49 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
-
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+import { Stack, useRouter, useSegments } from 'expo-router';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import React, { useEffect } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '@/config/firebase';
+import { useAriesStore } from '@/hooks/useAriesStore';
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const router   = useRouter();
+  const segments = useSegments();
+  const setUser  = useAriesStore((s) => s.setUser);
+  const user     = useAriesStore((s) => s.user);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        setUser({
+          uid:      firebaseUser.uid,
+          email:    firebaseUser.email,
+          name:     firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User',
+          photoURL: firebaseUser.photoURL,
+        });
+      } else {
+        setUser(null);
+      }
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    const inTabs  = segments[0] === '(tabs)';
+    const inLogin = segments[0] === 'login';
+
+    if (!user && !inLogin) {
+      router.replace('/login');
+    } else if (user && inLogin) {
+      router.replace('/(tabs)/');
+    }
+  }, [user, segments]);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="login"/>
+        <Stack.Screen name="(tabs)"/>
       </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
